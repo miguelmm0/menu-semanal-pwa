@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Generador de menú semanal</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#1f7a3a" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Menú saludable">
+
+  <!-- Icono iOS (recomendado) -->
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu; margin:16px; line-height:1.35}
+    h1{font-size:20px; margin:0 0 10px}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:end}
+    label{display:flex; flex-direction:column; gap:6px; font-size:13px}
+    input{padding:10px; font-size:16px; width:140px}
+    button{padding:10px 14px; font-size:16px; cursor:pointer}
+    .grid{display:grid; grid-template-columns:1fr; gap:12px; margin-top:14px}
+    .card{border:1px solid #ddd; border-radius:12px; padding:12px}
+    .day{font-weight:700; font-size:18px; margin-bottom:8px}
+    .meal{margin:8px 0}
+    .meta{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px}
+    .chip{border:1px solid #e0e0e0; border-radius:999px; padding:4px 8px; font-size:12px}
+    .small{color:#555; font-size:12px; margin-top:8px}
+  </style>
+</head>
+<body>
+  <h1>Generador de menú semanal (saludable, bajo en calorías y colesterol)</h1>
+
+  <div class="row">
+    <label>
+      Calorías / día (tú)
+      <input id="meTarget" type="number" value="1800" min="800" max="4000" />
+    </label>
+    <label>
+      Calorías / día (pareja)
+      <input id="partnerTarget" type="number" value="1600" min="800" max="4000" />
+    </label>
+    <button id="btn">Generar semana</button>
+  </div>
+
+  <div class="grid" id="out"></div>
+
+<script>
+  const recipes = [
+    // Desayunos
+    {name:"Bol de yogur natural + frutos rojos + avena + chía", type:"breakfast", base:380, min:5, protein:"Vegetariano"},
+    {name:"Tostada integral con tomate + aguacate + fruta", type:"breakfast", base:400, min:8, protein:"Vegetariano"},
+    {name:"Porridge de avena con manzana y canela", type:"breakfast", base:390, min:10, protein:"Vegetariano"},
+    {name:"Batido verde (espinaca + plátano) + tostada integral con hummus", type:"breakfast", base:420, min:10, protein:"Legumbres"},
+
+    // Comidas
+    {name:"Ensalada de garbanzos con verduras y atún (en agua)", type:"lunch", base:650, min:15, protein:"Legumbres"},
+    {name:"Bowl de quinoa con pavo, brócoli y zanahoria", type:"lunch", base:700, min:20, protein:"Pavo"},
+    {name:"Pollo a la plancha + arroz integral + ensalada", type:"lunch", base:720, min:25, protein:"Pollo"},
+    {name:"Lentejas rápidas con verduras (sin embutidos)", type:"lunch", base:680, min:25, protein:"Legumbres"},
+    {name:"Salmón al horno + patata asada + ensalada", type:"lunch", base:740, min:25, protein:"Pescado"},
+    {name:"Merluza + cuscús integral + verduras salteadas", type:"lunch", base:690, min:20, protein:"Pescado"},
+
+    // Cenas
+    {name:"Crema de calabacín + tortilla de claras y espinacas", type:"dinner", base:520, min:20, protein:"Vegetariano"},
+    {name:"Ensalada grande con pavo, tomate, pepino y maíz", type:"dinner", base:540, min:12, protein:"Pavo"},
+    {name:"Wok de verduras + pollo (poca salsa, mucho vegetal)", type:"dinner", base:560, min:18, protein:"Pollo"},
+    {name:"Tacos de lechuga con pescado blanco y pico de gallo", type:"dinner", base:520, min:18, protein:"Pescado"},
+    {name:"Hummus + crudités + tostada integral + fruta", type:"dinner", base:500, min:10, protein:"Legumbres"},
+  ];
+
+  const days = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+  const byType = (t) => recipes.filter(r => r.type === t);
+  const rand = (arr) => arr[Math.floor(Math.random()*arr.length)];
+  const clamp = (x,a,b)=> Math.max(a, Math.min(b,x));
+  const kcal = (base, portion)=> Math.round(base*portion);
+
+  function portionForTarget(baseCalories, targetCalories){
+    const raw = targetCalories / baseCalories;
+    return clamp(raw, 0.6, 1.6);
+  }
+
+  function generateWeek(meTarget, partnerTarget){
+    const breakfasts = byType("breakfast");
+    const lunches = byType("lunch");
+    const dinners = byType("dinner");
+
+    for(let attempt=0; attempt<200; attempt++){
+      let fish=0, poultry=0, legumes=0;
+      const week = [];
+
+      for(const day of days){
+        const b = rand(breakfasts);
+        const l = rand(lunches);
+        const d = rand(dinners);
+
+        [l,d].forEach(r=>{
+          if(r.protein==="Pescado") fish++;
+          if(r.protein==="Pollo" || r.protein==="Pavo") poultry++;
+          if(r.protein==="Legumbres") legumes++;
+        });
+
+        const meB = portionForTarget(b.base, Math.round(meTarget*0.25));
+        const meL = portionForTarget(l.base, Math.round(meTarget*0.45));
+        const meD = portionForTarget(d.base, Math.round(meTarget*0.30));
+
+        const pB  = portionForTarget(b.base, Math.round(partnerTarget*0.25));
+        const pL  = portionForTarget(l.base, Math.round(partnerTarget*0.45));
+        const pD  = portionForTarget(d.base, Math.round(partnerTarget*0.30));
+
+        week.push({day, meals:[
+          {label:"Desayuno", r:b, meP:meB, pP:pB},
+          {label:"Comida",   r:l, meP:meL, pP:pL},
+          {label:"Cena",     r:d, meP:meD, pP:pD},
+        ]});
+      }
+
+      if(fish>=3 && poultry>=4 && legumes>=3) return week;
+    }
+    return null;
+  }
+
+  function render(week, meTarget, partnerTarget){
+    const out = document.getElementById("out");
+    out.innerHTML = "";
+
+    if(!week){
+      out.innerHTML = "<div class='card'>No pude generar una semana que cumpla las reglas. Pulsa de nuevo.</div>";
+      return;
+    }
+
+    week.forEach(dp=>{
+      let meTotal=0, pTotal=0;
+
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const title = document.createElement("div");
+      title.className = "day";
+      title.textContent = dp.day;
+      card.appendChild(title);
+
+      dp.meals.forEach(m=>{
+        const meK = kcal(m.r.base, m.meP);
+        const pK  = kcal(m.r.base, m.pP);
+        meTotal += meK; pTotal += pK;
+
+        const meal = document.createElement("div");
+        meal.className = "meal";
+        meal.innerHTML = `
+          <div><b>${m.label}:</b> ${m.r.name}</div>
+          <div class="meta">
+            <span class="chip">${m.r.min} min</span>
+            <span class="chip">${m.r.protein}</span>
+            <span class="chip">Tú: ${meK} kcal</span>
+            <span class="chip">Pareja: ${pK} kcal</span>
+          </div>
+        `;
+        card.appendChild(meal);
+      });
+
+      const foot = document.createElement("div");
+      foot.className = "small";
+      foot.textContent = `Totales aprox.: Tú ${meTotal} kcal (objetivo ${meTarget}) · Pareja ${pTotal} kcal (objetivo ${partnerTarget})`;
+      card.appendChild(foot);
+
+      out.appendChild(card);
+    });
+  }
+
+  document.getElementById("btn").addEventListener("click", ()=>{
+    const meTarget = parseInt(document.getElementById("meTarget").value || "1800", 10);
+    const partnerTarget = parseInt(document.getElementById("partnerTarget").value || "1600", 10);
+    const week = generateWeek(meTarget, partnerTarget);
+    render(week, meTarget, partnerTarget);
+  });
+
+  // Service Worker (para offline)
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./service-worker.js");
+    });
+  }
+
+  document.getElementById("btn").click();
+</script>
+</body>
+</html>
